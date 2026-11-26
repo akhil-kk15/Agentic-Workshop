@@ -1,10 +1,10 @@
 task: TASK-001
-status: READY_FOR_ARCHITECT
-assigned_to: ARCHITECT
+status: READY_FOR_DEVELOPMENT
+assigned_to: DEVELOPER
 attempt: 1
-updated_by: PRODUCT_BA
+updated_by: ARCHITECT
 routing_mode: SELF_ROUTING
-routing_reason: Registration requirements and Product Owner decisions are ready for design.
+routing_reason: Registration design is ready for implementation.
 result: DONE
 issue:
   type:

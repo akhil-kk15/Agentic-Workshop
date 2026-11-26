@@ -33,4 +33,4 @@ Let users register a repository they own by providing its name and URL, with an 
 
 ## Product Owner decision
 
-<!-- Filled in at acceptance. -->
+**ACCEPTED.** Users can register their own repository with an optional description, retrieve its analysis immediately, and cannot register an exact duplicate URL.

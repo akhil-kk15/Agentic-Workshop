@@ -1,11 +1,11 @@
 task: TASK-001
-status: READY_FOR_PO
-assigned_to: PRODUCT_OWNER
+status: ACCEPTED
+assigned_to:
 attempt: 1
-updated_by: QA
+updated_by: PRODUCT_OWNER
 routing_mode: SELF_ROUTING
-routing_reason: All acceptance criteria and regression checks passed QA verification.
-result: PASSED
+routing_reason: The Product Owner accepted the feature against the Business request and follow-up.
+result: ACCEPTED
 issue:
   type:
   description:

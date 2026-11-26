@@ -1,11 +1,11 @@
 task: TASK-001
-status: READY_FOR_BA
-assigned_to: PRODUCT_BA
+status: READY_FOR_ARCHITECT
+assigned_to: ARCHITECT
 attempt: 1
-updated_by: TRAINER
+updated_by: PRODUCT_BA
 routing_mode: SELF_ROUTING
-routing_reason: New task created
-result:
+routing_reason: Registration requirements and Product Owner decisions are ready for design.
+result: DONE
 issue:
   type:
   description:

@@ -37,7 +37,8 @@ class ApiTests(unittest.TestCase):
             with OPENER.open(request, timeout=5) as response:
                 return response.status, json.loads(response.read() or b"null")
         except urllib.error.HTTPError as error:
-            return error.code, json.loads(error.read() or b"null")
+            with error:
+                return error.code, json.loads(error.read() or b"null")
 
     def test_health(self):
         self.assertEqual(self.call("GET", "/health"), (200, {"status": "ok"}))
@@ -51,6 +52,41 @@ class ApiTests(unittest.TestCase):
         status, repos = self.call("GET", "/repositories", user="bob")
         self.assertEqual(status, 200)
         self.assertEqual([repo["name"] for repo in repos], ["data-pipeline"])
+
+    def test_register_repository_with_immediate_analysis(self):
+        body = {"name": "internal", "url": "http://git.internal:8080/team/internal"}
+        status, repo = self.call("POST", "/repositories", user="bob", body=body)
+        self.assertEqual(status, 201)
+        self.assertEqual(repo["owner"], "bob")
+        self.assertEqual(repo["name"], body["name"])
+        self.assertEqual(repo["url"], body["url"])
+        self.assertEqual(repo["description"], "")
+
+        status, repos = self.call("GET", "/repositories", user="bob")
+        self.assertEqual(status, 200)
+        self.assertIn(repo["id"], [listed["id"] for listed in repos])
+        path = f"/repositories/{repo['id']}/analysis"
+        status, analysis = self.call("GET", path, user="bob")
+        self.assertEqual(status, 200)
+        self.assertEqual(analysis["repository_id"], repo["id"])
+        self.assertEqual(analysis["scanned_at"], repo["last_scanned_at"])
+        self.assertEqual(self.call("GET", path, user="alice")[0], 403)
+
+    def test_registration_rejects_invalid_requests(self):
+        url = "https://git.internal/project"
+        invalid_bodies = (
+            None,
+            [],
+            {"url": url},
+            {"name": "project"},
+            {"name": "project", "url": "git://host/project"},
+        )
+        for body in invalid_bodies:
+            with self.subTest(body=body):
+                self.assertEqual(self.call("POST", "/repositories", body=body)[0], 400)
+        body = {"name": "project", "url": url}
+        self.assertEqual(self.call("POST", "/repositories", user="mallory", body=body)[0], 401)
+        self.assertEqual(len(self.call("GET", "/repositories")[1]), 2)
 
     def test_unknown_user(self):
         status, _ = self.call("GET", "/repositories", user="mallory")
@@ -87,7 +123,8 @@ class ApiTests(unittest.TestCase):
         )
         with self.assertRaises(urllib.error.HTTPError) as caught:
             OPENER.open(request, timeout=5)
-        self.assertEqual(caught.exception.code, 400)
+        with caught.exception as error:
+            self.assertEqual(error.code, 400)
 
 
 if __name__ == "__main__":

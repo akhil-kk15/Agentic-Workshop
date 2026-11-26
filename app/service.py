@@ -5,7 +5,9 @@ in server.py only turns requests into calls to these functions, so new
 features usually start here.
 """
 
+import re
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from . import analyzer
 
@@ -65,6 +67,64 @@ def list_repositories(store, username):
         for repo in sorted(store.repositories.values(), key=lambda r: r["id"])
         if repo["owner"] == username
     ]
+
+
+def _validate_repository_url(url):
+    message = "URL must be a valid HTTP or HTTPS URL"
+    invalid_characters = r'[\s\x00-\x1f\x7f\ud800-\udfff<>"\\^`{|}]|%(?![0-9a-fA-F]{2})'
+    if not isinstance(url, str) or re.search(invalid_characters, url):
+        raise Invalid(message)
+
+    try:
+        parts = urlsplit(url)
+        _ = parts.port  # Accessing port also checks its syntax and range.
+    except ValueError as error:
+        raise Invalid(message) from error
+
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise Invalid(message)
+
+    userinfo, _, host_port = parts.netloc.rpartition("@")
+    if "@" in userinfo or not re.fullmatch(r"(?:\[[^\[\]]+\]|[^\[\]:]+)(?::[0-9]*)?", host_port):
+        raise Invalid(message)
+
+
+def register_repository(store, username, body):
+    """Register a repository and make its first analysis available immediately."""
+    require_user(store, username)
+    if not isinstance(body, dict):
+        raise Invalid("Body must be a JSON object")
+
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise Invalid("Name is required and must be a non-blank string")
+
+    url = body.get("url")
+    _validate_repository_url(url)
+
+    description = body.get("description", "")
+    if not isinstance(description, str):
+        raise Invalid("Description must be a string")
+
+    if any(repo["url"] == url for repo in store.repositories.values()):
+        raise Invalid("URL is already registered")
+
+    repository_id = store.next_id
+    registered_at = now_utc()
+    repo = {
+        "id": repository_id,
+        "name": name,
+        "url": url,
+        "description": description,
+        "owner": username,
+        "registered_at": registered_at,
+        "last_scanned_at": registered_at,
+    }
+    analysis = analyzer.analyze(repo, registered_at)
+    store.analyses[repository_id] = analysis
+    store.repositories[repository_id] = repo
+    store.next_id += 1
+    return dict(repo)
 
 
 def get_repository(store, username, repository_id):

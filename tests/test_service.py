@@ -24,6 +24,28 @@ class ServiceTests(unittest.TestCase):
         with self.assertRaises(service.NotFound):
             service.get_repository(self.store, "alice", 999)
 
+    def test_registration_matches_exact_urls_across_all_users(self):
+        seed_url = self.store.repositories[1]["url"]
+        with self.assertRaises(service.Invalid):
+            service.register_repository(self.store, "bob", {"name": "duplicate demo", "url": seed_url})
+
+        body = {"name": "payments", "url": seed_url + "/", "description": "A short description"}
+        repo = service.register_repository(self.store, "bob", body)
+        self.assertEqual(repo["id"], 5)
+        self.assertEqual(repo["url"], body["url"])
+        details = service.get_repository(self.store, "bob", repo["id"])
+        self.assertEqual(details["description"], body["description"])
+
+        with self.assertRaises(service.Invalid):
+            service.register_repository(self.store, "chen", body)
+        self.assertEqual(len(self.store.repositories), 5)
+
+    def test_registration_rejects_invalid_url_values(self):
+        for url in (42, "https://", "https://:8080/path", "https://host:70000/path", "https://a b/path"):
+            with self.subTest(url=url), self.assertRaises(service.Invalid):
+                service.register_repository(self.store, "alice", {"name": "project", "url": url})
+        self.assertEqual(self.store.next_id, 5)
+
     def test_scan_updates_time_and_analysis(self):
         before = service.get_repository(self.store, "alice", 1)["last_scanned_at"]
         analysis = service.scan_repository(self.store, "alice", 1)
